@@ -1,0 +1,829 @@
+<!DOCTYPE html>
+<html lang="sk">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0">
+<meta name="color-scheme" content="light only">
+<title>Rozúčtovník</title>
+<link href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600&family=Instrument+Serif:ital@0;1&family=Geist+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg:        #f4f2ee;
+    --surface:   #ffffff;
+    --surface2:  #ede9e3;
+    --surface3:  #e6e1d9;
+    --border:    #ddd8cf;
+    --border2:   #ccc6bb;
+    --accent:    #2d6a4f;
+    --accent-bg: #eaf4ef;
+    --accent2:   #b85c30;
+    --text:      #1c1a17;
+    --text2:     #6b6560;
+    --text3:     #aaa59d;
+    --red:       #b83232;
+    --red-bg:    #fdf1f1;
+    --green:     #2d6a4f;
+    --green-bg:  #eaf4ef;
+    --r:         12px;
+    --rs:        8px;
+    --sh:        0 1px 4px rgba(0,0,0,.07),0 1px 2px rgba(0,0,0,.04);
+    --sh2:       0 4px 16px rgba(0,0,0,.08);
+    --sh3:       0 16px 48px rgba(0,0,0,.13);
+    --topbar-h:  52px;
+  }
+  *,*::before,*::after { box-sizing:border-box; margin:0; padding:0; -webkit-tap-highlight-color:transparent; color-scheme:light only; }
+  html { font-size:16px; color-scheme:light only; background:#f4f2ee; }
+  body { background:var(--bg); color:var(--text); font-family:'Instrument Sans',sans-serif; font-weight:400; min-height:100dvh; overflow-x:hidden; }
+
+  /* TOPBAR */
+  .topbar { height:var(--topbar-h); background:var(--surface); border-bottom:1px solid var(--border); display:flex; align-items:center; justify-content:space-between; padding:0 16px; position:sticky; top:0; z-index:200; }
+  .logo { font-family:'Instrument Serif',serif; font-size:19px; letter-spacing:-.2px; }
+  .logo em { font-style:italic; color:var(--accent); }
+  .topbar-tag { font-size:11px; color:var(--text3); font-family:'Geist Mono',monospace; display:flex; align-items:center; gap:6px; }
+  .sync-dot { width:7px; height:7px; border-radius:50%; background:var(--text3); flex-shrink:0; transition:background .3s; }
+  .sync-dot.ok  { background:#4caf50; }
+  .sync-dot.err { background:var(--red); }
+  .sync-dot.spin { background:var(--accent2); animation:pulse .8s infinite; }
+  @keyframes pulse { 0%,100%{opacity:1} 50%{opacity:.4} }
+
+  /* LAYOUT */
+  .layout { display:flex; min-height:calc(100dvh - var(--topbar-h)); background:var(--bg); flex-direction:column; }
+
+  /* SIDEBAR */
+  .sidebar { background:var(--surface); border-bottom:1px solid var(--border); display:flex; flex-direction:column; flex-shrink:0; width:100%; }
+  .sidebar-head { padding:14px 16px 10px; font-size:10px; letter-spacing:1.5px; text-transform:uppercase; color:var(--text3); font-family:'Geist Mono',monospace; }
+  .group-list { flex:1; overflow-y:auto; }
+  .group-item { display:flex; align-items:center; gap:10px; padding:11px 16px; cursor:pointer; border-left:3px solid transparent; transition:background .12s; user-select:none; }
+  .group-item:active { background:var(--surface2); }
+  .group-item.active { background:var(--accent-bg); border-left-color:var(--accent); }
+  .g-emoji { font-size:20px; width:28px; text-align:center; flex-shrink:0; }
+  .g-name { font-size:14px; font-weight:500; flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .group-item.active .g-name { color:var(--accent); }
+  .g-badge { font-size:10px; font-family:'Geist Mono',monospace; background:var(--surface2); color:var(--text2); padding:1px 7px; border-radius:20px; border:1px solid var(--border); flex-shrink:0; }
+  .group-item.active .g-badge { background:var(--accent-bg); border-color:rgba(45,106,79,.25); color:var(--accent); }
+  .sidebar-footer { padding:10px 12px 14px; }
+  .add-group-btn { width:100%; padding:10px; background:none; border:1.5px dashed var(--border2); border-radius:var(--rs); color:var(--text2); font-size:13px; font-family:'Instrument Sans',sans-serif; cursor:pointer; transition:all .15s; display:flex; align-items:center; gap:7px; justify-content:center; }
+  .add-group-btn:hover { border-color:var(--accent); color:var(--accent); background:var(--accent-bg); }
+
+  /* MAIN */
+  .main { flex:1; overflow-y:auto; overflow-x:hidden; min-width:0; background:var(--bg); }
+  .main-inner { padding:20px 16px 40px; max-width:680px; margin:0 auto; }
+
+  /* EMPTY / LOADING */
+  .center-state { display:flex; flex-direction:column; align-items:center; justify-content:center; min-height:50vh; text-align:center; gap:8px; color:var(--text2); padding:32px 24px; }
+  .center-state .icon { font-size:44px; margin-bottom:4px; }
+  .center-state h2 { font-family:'Instrument Serif',serif; font-size:22px; color:var(--text); }
+  .center-state p { font-size:14px; max-width:220px; line-height:1.6; }
+  .spinner { width:32px; height:32px; border:3px solid var(--border); border-top-color:var(--accent); border-radius:50%; animation:spin .7s linear infinite; margin-bottom:8px; }
+  @keyframes spin { to { transform:rotate(360deg); } }
+
+  /* GROUP HEADER */
+  .g-header { margin-bottom:20px; }
+  .g-header-top { display:flex; align-items:flex-start; justify-content:space-between; gap:12px; margin-bottom:4px; }
+  .g-header h1 { font-family:'Instrument Serif',serif; font-size:26px; font-weight:400; line-height:1.2; }
+  .g-meta { font-size:11px; color:var(--text3); font-family:'Geist Mono',monospace; margin-top:3px; }
+  .g-actions { display:flex; gap:8px; flex-shrink:0; }
+
+  /* SHARE BANNER */
+  .share-banner { display:flex; align-items:center; gap:10px; background:var(--accent-bg); border:1px solid rgba(45,106,79,.2); border-radius:var(--r); padding:11px 14px; margin-bottom:18px; flex-wrap:wrap; gap:8px; }
+  .share-url { font-size:12px; font-family:'Geist Mono',monospace; color:var(--accent); flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .share-copy-btn { padding:5px 12px; border-radius:6px; background:var(--accent); color:#fff; border:none; font-size:12px; font-family:'Instrument Sans',sans-serif; cursor:pointer; white-space:nowrap; flex-shrink:0; }
+  .share-copy-btn:active { transform:scale(.96); }
+
+  /* BUTTONS */
+  .btn { padding:9px 16px; border-radius:var(--rs); border:none; cursor:pointer; font-size:13.5px; font-weight:500; font-family:'Instrument Sans',sans-serif; transition:all .14s; display:inline-flex; align-items:center; gap:6px; white-space:nowrap; user-select:none; }
+  .btn-primary { background:var(--accent); color:#fff; }
+  .btn-primary:hover { background:#245c44; }
+  .btn-primary:active { background:#1d4d39; transform:scale(.97); }
+  .btn-secondary { background:var(--surface); color:var(--text); border:1px solid var(--border2); box-shadow:var(--sh); }
+  .btn-secondary:hover { background:var(--surface2); }
+  .btn-danger { background:var(--red); color:#fff; }
+  .btn-danger:hover { background:#9e2a2a; }
+  .btn-icon { padding:8px; background:var(--surface2); border:1px solid var(--border); border-radius:var(--rs); color:var(--text2); cursor:pointer; }
+  .btn-icon:hover { background:var(--surface3); color:var(--text); }
+
+  /* STATS */
+  .stat-row { display:grid; grid-template-columns:1fr 1fr 1fr; gap:10px; margin-bottom:20px; }
+  .stat-card { background:var(--surface); border:1px solid var(--border); border-radius:var(--r); padding:14px 16px; box-shadow:var(--sh); }
+  .stat-lbl { font-size:10px; color:var(--text3); font-family:'Geist Mono',monospace; text-transform:uppercase; letter-spacing:1px; margin-bottom:6px; }
+  .stat-val { font-size:18px; font-family:'Geist Mono',monospace; font-weight:500; line-height:1.1; }
+  .stat-val.pos { color:var(--green); }
+  .stat-val.neg { color:var(--red); }
+
+  /* TABS */
+  .tabs-wrap { display:flex; background:var(--surface2); padding:3px; border-radius:var(--rs); border:1px solid var(--border); margin-bottom:20px; width:100%; }
+  .tab { flex:1; text-align:center; padding:8px 10px; font-size:13.5px; color:var(--text2); cursor:pointer; border-radius:6px; transition:all .14s; user-select:none; }
+  .tab.active { background:var(--surface); color:var(--text); font-weight:500; box-shadow:var(--sh); }
+
+  /* SECTION TITLE */
+  .sec-title { font-size:10px; letter-spacing:1.5px; text-transform:uppercase; color:var(--text3); font-family:'Geist Mono',monospace; margin-bottom:10px; }
+
+  /* BALANCES */
+  .balance-grid { display:grid; grid-template-columns:repeat(2,1fr); gap:8px; margin-bottom:24px; }
+  .bal-card { background:var(--surface); border:1px solid var(--border); border-radius:var(--r); padding:14px; box-shadow:var(--sh); }
+  .bal-name { font-size:12px; font-weight:500; color:var(--text2); margin-bottom:6px; }
+  .bal-amt { font-size:16px; font-family:'Geist Mono',monospace; font-weight:500; margin-bottom:2px; }
+  .bal-amt.pos { color:var(--green); }
+  .bal-amt.neg { color:var(--red); }
+  .bal-amt.neu { color:var(--text3); }
+  .bal-lbl { font-size:11px; color:var(--text3); }
+
+  /* DEBTS */
+  .debt-item { background:var(--surface); border:1px solid var(--border); border-radius:var(--r); padding:13px 14px; margin-bottom:8px; box-shadow:var(--sh); display:flex; align-items:center; flex-wrap:wrap; gap:8px; }
+  .debt-from,.debt-to { font-size:14px; font-weight:600; }
+  .debt-arr { color:var(--text3); }
+  .debt-amt { margin-left:auto; font-family:'Geist Mono',monospace; font-size:14px; font-weight:500; color:var(--accent2); }
+  .settle-btn { padding:5px 11px; border-radius:6px; background:none; border:1px solid var(--border2); color:var(--text2); cursor:pointer; font-size:12px; font-family:'Instrument Sans',sans-serif; transition:all .13s; }
+  .settle-btn:hover { border-color:var(--green); color:var(--green); background:var(--green-bg); }
+
+  /* ALL CLEAR */
+  .all-clear { background:var(--surface); border:1px solid var(--border); border-radius:var(--r); padding:28px 20px; text-align:center; box-shadow:var(--sh); }
+  .all-clear .ac-ico { font-size:26px; margin-bottom:6px; }
+  .all-clear p { font-size:13.5px; color:var(--text2); }
+
+  /* EXPENSES */
+  .exp-item { background:var(--surface); border:1px solid var(--border); border-radius:var(--r); padding:13px 14px; margin-bottom:8px; box-shadow:var(--sh); display:flex; align-items:center; gap:12px; transition:box-shadow .14s; }
+  .exp-item:hover { box-shadow:var(--sh2); }
+  .exp-item.settled { opacity:.6; }
+  .exp-ico { width:36px; height:36px; border-radius:9px; background:var(--surface2); border:1px solid var(--border); display:flex; align-items:center; justify-content:center; font-size:17px; flex-shrink:0; }
+  .exp-body { flex:1; min-width:0; }
+  .exp-desc { font-size:14px; font-weight:500; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; margin-bottom:2px; }
+  .exp-item.settled .exp-desc { font-style:italic; font-weight:400; color:var(--text2); }
+  .exp-meta { font-size:11px; color:var(--text3); font-family:'Geist Mono',monospace; }
+  .exp-paid { font-size:11.5px; color:var(--accent2); font-weight:500; }
+  .exp-right { text-align:right; flex-shrink:0; }
+  .exp-total { font-size:14px; font-family:'Geist Mono',monospace; font-weight:500; }
+  .exp-per { font-size:11px; color:var(--text3); font-family:'Geist Mono',monospace; }
+  .exp-btns { display:flex; gap:2px; flex-shrink:0; }
+  .ico-btn { width:32px; height:32px; border-radius:var(--rs); background:none; border:none; cursor:pointer; display:flex; align-items:center; justify-content:center; font-size:14px; color:var(--text3); transition:all .12s; }
+  .ico-btn.edit:hover { background:var(--accent-bg); color:var(--accent); }
+  .ico-btn.del:hover  { background:var(--red-bg); color:var(--red); }
+
+  /* MODALS */
+  .overlay { position:fixed; inset:0; background:rgba(0,0,0,.35); z-index:500; display:flex; align-items:flex-end; justify-content:center; padding:0; backdrop-filter:blur(4px); animation:ovFade .15s ease; }
+  @keyframes ovFade { from{opacity:0} to{opacity:1} }
+  .modal { background:var(--surface); border-radius:20px 20px 0 0; padding:24px 20px 32px; width:100%; max-width:520px; max-height:90dvh; overflow-y:auto; animation:sheetUp .22s ease; box-shadow:var(--sh3); }
+  @keyframes sheetUp { from{transform:translateY(60px);opacity:0} to{transform:translateY(0);opacity:1} }
+  .modal-handle { width:36px; height:4px; background:var(--border2); border-radius:2px; margin:0 auto 20px; }
+  .modal h2 { font-family:'Instrument Serif',serif; font-size:21px; font-weight:400; margin-bottom:20px; }
+  .modal-sm { max-width:400px; }
+  .modal-sm p { font-size:14px; color:var(--text2); line-height:1.6; }
+
+  /* FORMS */
+  .form-group { margin-bottom:14px; }
+  .form-label { font-size:10px; color:var(--text2); margin-bottom:5px; display:block; font-family:'Geist Mono',monospace; letter-spacing:1px; text-transform:uppercase; }
+  .form-input { width:100%; padding:11px 13px; background:var(--surface2); border:1.5px solid var(--border); border-radius:var(--rs); color:var(--text); font-size:15px; font-family:'Instrument Sans',sans-serif; transition:border-color .14s; outline:none; -webkit-appearance:none; }
+  .form-input:focus { border-color:var(--accent); background:#fff; }
+  .form-input::placeholder { color:var(--text3); }
+  select.form-input { cursor:pointer; }
+  .form-row { display:flex; gap:10px; }
+  .form-row .form-group { flex:1; min-width:0; }
+
+  /* CHIPS */
+  .chips-wrap { display:flex; flex-wrap:wrap; gap:6px; margin-top:6px; }
+  .chip { padding:6px 13px; border-radius:20px; background:var(--surface2); border:1.5px solid var(--border); font-size:13px; cursor:pointer; transition:all .12s; color:var(--text2); display:flex; align-items:center; gap:5px; user-select:none; }
+  .chip.on { background:var(--accent-bg); border-color:rgba(45,106,79,.4); color:var(--accent); font-weight:500; }
+
+  /* MEMBER ROWS */
+  .add-member-row { display:flex; gap:8px; }
+  .add-member-row .form-input { flex:1; }
+  .member-rows { margin-bottom:8px; }
+  .member-row { display:flex; align-items:center; gap:8px; padding:8px 11px; background:var(--surface2); border:1px solid var(--border); border-radius:var(--rs); margin-bottom:5px; }
+  .member-row span { flex:1; font-size:13.5px; }
+  .member-row button { background:none; border:none; color:var(--text3); cursor:pointer; font-size:16px; transition:color .12s; padding:0 4px; }
+  .member-row button:hover { color:var(--red); }
+
+  /* EMOJI GRID */
+  .emoji-grid { display:flex; flex-wrap:wrap; gap:6px; }
+  .emo-btn { width:40px; height:40px; font-size:20px; background:var(--surface2); border:1.5px solid var(--border); border-radius:9px; cursor:pointer; transition:all .12s; display:flex; align-items:center; justify-content:center; }
+  .emo-btn:hover,.emo-btn.on { border-color:var(--accent); background:var(--accent-bg); }
+
+  .modal-actions { display:flex; gap:8px; margin-top:20px; justify-content:flex-end; }
+
+  /* TOAST */
+  .toast { position:fixed; bottom:24px; left:50%; transform:translateX(-50%); background:var(--text); color:#f4f2ee; padding:11px 18px; border-radius:10px; font-size:13.5px; z-index:9999; white-space:nowrap; box-shadow:var(--sh3); animation:toastIn .22s ease; pointer-events:none; }
+  @keyframes toastIn { from{opacity:0;transform:translateX(-50%) translateY(12px)} to{opacity:1;transform:translateX(-50%) translateY(0)} }
+
+  /* RESPONSIVE */
+  @media (min-width:540px) {
+    .topbar { padding:0 24px; }
+    .main-inner { padding:24px 24px 48px; }
+    .balance-grid { grid-template-columns:repeat(3,1fr); }
+  }
+  @media (min-width:720px) {
+    .layout { flex-direction:row; }
+    .sidebar { width:230px; border-right:1px solid var(--border); border-bottom:none; position:sticky; top:var(--topbar-h); height:calc(100dvh - var(--topbar-h)); overflow-y:auto; }
+    .topbar { padding:0 32px; }
+    .main-inner { padding:28px 32px 56px; }
+    .overlay { align-items:center; padding:20px; }
+    .modal { border-radius:18px; max-height:85dvh; }
+    .balance-grid { grid-template-columns:repeat(auto-fill,minmax(140px,1fr)); }
+  }
+  @media (min-width:1024px) {
+    .sidebar { width:250px; }
+  }
+</style>
+</head>
+<body>
+
+<div class="topbar">
+  <div class="logo">Rozúč<em>tovník</em></div>
+  <div class="topbar-tag">
+    <div class="sync-dot" id="sync-dot"></div>
+    <span id="sync-label">pripájam…</span>
+  </div>
+</div>
+
+<div class="layout">
+  <aside class="sidebar">
+    <div class="sidebar-head">Skupiny</div>
+    <div class="group-list" id="group-list">
+      <div style="padding:12px 16px;font-size:13px;color:var(--text3)">Načítavam…</div>
+    </div>
+    <div class="sidebar-footer">
+      <button class="add-group-btn" onclick="openGroupModal()">＋ Nová skupina</button>
+    </div>
+  </aside>
+  <main class="main" id="main">
+    <div class="main-inner">
+      <div class="center-state">
+        <div class="spinner"></div>
+        <p>Pripájam sa k databáze…</p>
+      </div>
+    </div>
+  </main>
+</div>
+
+<!-- GROUP MODAL -->
+<div id="gm" style="display:none">
+  <div class="overlay" onclick="closeModal('gm')">
+    <div class="modal" onclick="event.stopPropagation()">
+      <div class="modal-handle"></div>
+      <h2>Nová skupina</h2>
+      <div class="form-group">
+        <label class="form-label">Názov</label>
+        <input id="gm-name" class="form-input" placeholder="napr. Dovolenka 2025" />
+      </div>
+      <div class="form-group">
+        <label class="form-label">Ikona</label>
+        <div class="emoji-grid" id="gm-emojis"></div>
+      </div>
+      <div class="form-group">
+        <label class="form-label">Členovia</label>
+        <div class="member-rows" id="gm-member-rows"></div>
+        <div class="add-member-row">
+          <input id="gm-member-inp" class="form-input" placeholder="Meno…" onkeydown="if(event.key==='Enter')addMemberForm()" />
+          <button class="btn btn-secondary" onclick="addMemberForm()">＋</button>
+        </div>
+      </div>
+      <div class="form-group">
+        <label class="form-label">Mena</label>
+        <select id="gm-currency" class="form-input">
+          <option value="€">€ Euro</option>
+          <option value="Kč">Kč Česká koruna</option>
+          <option value="$">$ Dolár</option>
+          <option value="£">£ Libra</option>
+        </select>
+      </div>
+      <div class="modal-actions">
+        <button class="btn btn-secondary" onclick="closeModal('gm')">Zrušiť</button>
+        <button class="btn btn-primary" onclick="createGroup()">Vytvoriť</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- EXPENSE MODAL -->
+<div id="em" style="display:none">
+  <div class="overlay" onclick="closeModal('em')">
+    <div class="modal" onclick="event.stopPropagation()">
+      <div class="modal-handle"></div>
+      <h2 id="em-title">Nový výdavok</h2>
+      <div class="form-group">
+        <label class="form-label">Popis</label>
+        <input id="em-desc" class="form-input" placeholder="napr. Pizza večer" />
+      </div>
+      <div class="form-row">
+        <div class="form-group">
+          <label class="form-label">Suma</label>
+          <input id="em-amt" class="form-input" type="number" min="0" step="0.01" inputmode="decimal" placeholder="0,00" />
+        </div>
+        <div class="form-group">
+          <label class="form-label">Zaplatil(a)</label>
+          <select id="em-payer" class="form-input"></select>
+        </div>
+      </div>
+      <div class="form-group">
+        <label class="form-label">Rozdeliť medzi</label>
+        <div class="chips-wrap" id="em-chips"></div>
+        <div style="font-size:11px;color:var(--text3);margin-top:5px;">Klikni pre zahrnutie / vylúčenie</div>
+      </div>
+      <div class="modal-actions">
+        <button class="btn btn-secondary" onclick="closeModal('em')">Zrušiť</button>
+        <button class="btn btn-primary" id="em-ok" onclick="submitExpense()">Pridať</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- DELETE GROUP -->
+<div id="dg" style="display:none">
+  <div class="overlay" onclick="closeModal('dg')">
+    <div class="modal modal-sm" onclick="event.stopPropagation()">
+      <div class="modal-handle"></div>
+      <h2>Odstrániť skupinu?</h2>
+      <p>Všetky výdavky a záznamy budú natrvalo vymazané.</p>
+      <div class="modal-actions">
+        <button class="btn btn-secondary" onclick="closeModal('dg')">Zrušiť</button>
+        <button class="btn btn-danger" onclick="doDeleteGroup()">Vymazať</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- DELETE EXPENSE -->
+<div id="de" style="display:none">
+  <div class="overlay" onclick="closeModal('de')">
+    <div class="modal modal-sm" onclick="event.stopPropagation()">
+      <div class="modal-handle"></div>
+      <h2>Vymazať výdavok?</h2>
+      <p id="de-name" style="font-weight:600;color:var(--text);margin-bottom:6px;font-size:14px;"></p>
+      <p>Táto akcia je nevratná.</p>
+      <div class="modal-actions">
+        <button class="btn btn-secondary" onclick="closeModal('de')">Zrušiť</button>
+        <button class="btn btn-danger" onclick="doDeleteExpense()">Vymazať</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Firebase SDK -->
+<script type="module">
+import { initializeApp } from "https://www.gstatic.com/firebasejs/11.0.0/firebase-app.js";
+import {
+  getFirestore, collection, doc,
+  onSnapshot, addDoc, updateDoc, deleteDoc,
+  query, orderBy, serverTimestamp
+} from "https://www.gstatic.com/firebasejs/11.0.0/firebase-firestore.js";
+
+// ── CONFIG ──────────────────────────────────────────────
+const firebaseConfig = {
+  apiKey: "AIzaSyBi3Y1jZ2rCjeSDaZM3EXdhB8gt2b098e0",
+  authDomain: "rozuctovnik.firebaseapp.com",
+  projectId: "rozuctovnik",
+  storageBucket: "rozuctovnik.firebasestorage.app",
+  messagingSenderId: "278865758302",
+  appId: "1:278865758302:web:a8c539c0cae3ae8760cccf"
+};
+const app = initializeApp(firebaseConfig);
+const db  = getFirestore(app);
+
+// ── STATE ────────────────────────────────────────────────
+const EMOJIS  = ['🏖️','🏔️','🍕','🍺','🎉','🏠','🚗','✈️','🎮','🎵','🏋️','🎄','🎓','💼','🌍','🐶'];
+const EEMOJIS = ['🍕','🍺','🏨','🚗','🛒','🎭','⛽','🎁','💊','🏋️','☕','🍔','🎬','🧴'];
+
+let groups     = [];          // live from Firestore
+let activeGid  = null;        // selected group id
+let expenses   = [];          // live from Firestore for active group
+let activeTab  = 'overview';
+
+// form state
+let selEmoji      = '🎉';
+let formMembers   = [];
+let splitSel      = [];
+let editExpId     = null;
+let delGroupId    = null;
+let delExpId      = null;
+
+// Firestore listeners — so we can unsubscribe
+let unsubGroups = null;
+let unsubExp    = null;
+
+// URL state — group id in hash
+function getHashGid()  { return location.hash.replace('#','') || null; }
+function setHashGid(id){ history.replaceState(null,'','#'+id); }
+
+// ── SYNC DOT ─────────────────────────────────────────────
+function syncState(s) {
+  const dot = document.getElementById('sync-dot');
+  const lbl = document.getElementById('sync-label');
+  dot.className = 'sync-dot ' + s;
+  lbl.textContent = s==='ok' ? 'online' : s==='err' ? 'chyba' : s==='spin' ? 'ukladám…' : 'pripájam…';
+}
+
+// ── BOOTSTRAP ────────────────────────────────────────────
+// Listen to all groups in real time
+unsubGroups = onSnapshot(
+  query(collection(db,'groups'), orderBy('createdAt')),
+  snap => {
+    groups = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+    syncState('ok');
+    renderSidebar();
+
+    // Auto-select from URL hash or first group
+    const hashId = getHashGid();
+    if (hashId && groups.find(g=>g.id===hashId)) {
+      if (activeGid !== hashId) selectGroup(hashId);
+    } else if (!activeGid && groups.length) {
+      selectGroup(groups[0].id);
+    } else if (!groups.length) {
+      activeGid = null;
+      renderMainEmpty();
+    } else {
+      renderMain();
+    }
+  },
+  err => { console.error(err); syncState('err'); }
+);
+
+// ── SIDEBAR ───────────────────────────────────────────────
+function renderSidebar() {
+  const el = document.getElementById('group-list');
+  if (!groups.length) {
+    el.innerHTML = '<div style="padding:8px 16px 6px;font-size:13px;color:var(--text3)">Žiadne skupiny</div>';
+    return;
+  }
+  el.innerHTML = groups.map(g => {
+    const cnt = (g.expenses||[]).filter(e=>!e.settled).length;
+    // count shown from sidebar — real count comes from expenses sub-collection
+    return `<div class="group-item ${activeGid===g.id?'active':''}" onclick="window._selectGroup('${g.id}')">
+      <span class="g-emoji">${g.emoji}</span>
+      <span class="g-name">${esc(g.name)}</span>
+      <span class="g-badge" id="badge-${g.id}">…</span>
+    </div>`;
+  }).join('');
+}
+
+// ── SELECT GROUP ──────────────────────────────────────────
+function selectGroup(id) {
+  activeGid = id;
+  activeTab = 'overview';
+  setHashGid(id);
+  renderSidebar();
+  renderMain(); // show skeleton
+
+  // Unsubscribe previous expenses listener
+  if (unsubExp) { unsubExp(); unsubExp = null; }
+
+  // Listen to expenses sub-collection in real time
+  unsubExp = onSnapshot(
+    query(collection(db,'groups',id,'expenses'), orderBy('date')),
+    snap => {
+      expenses = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+      // update badge
+      const badge = document.getElementById('badge-'+id);
+      if (badge) badge.textContent = expenses.filter(e=>!e.settled).length;
+      renderMain();
+    },
+    err => { console.error(err); syncState('err'); }
+  );
+}
+window._selectGroup = selectGroup;
+
+// ── RENDER MAIN ───────────────────────────────────────────
+function renderMainEmpty() {
+  document.getElementById('main').innerHTML = `<div class="main-inner"><div class="center-state">
+    <div class="icon">💸</div>
+    <h2>Vyber skupinu</h2>
+    <p>Vyber skupinu vľavo alebo vytvor novú.</p>
+  </div></div>`;
+}
+
+function renderMain() {
+  const g = groups.find(x=>x.id===activeGid);
+  if (!g) { renderMainEmpty(); return; }
+
+  const bal   = calcBal(g, expenses);
+  const debts = calcDebts(bal);
+  const total = expenses.filter(e=>!e.settled).reduce((s,e)=>s+e.amount, 0);
+
+  const shareUrl = location.href.split('#')[0] + '#' + g.id;
+
+  document.getElementById('main').innerHTML = `<div class="main-inner">
+    <div class="g-header">
+      <div class="g-header-top">
+        <h1>${g.emoji} ${esc(g.name)}</h1>
+        <div class="g-actions">
+          <button class="btn btn-primary" onclick="window._openExpenseModal()">＋ Výdavok</button>
+          <button class="btn btn-icon" onclick="window._openDelGroup('${g.id}')" title="Odstrániť skupinu">🗑</button>
+        </div>
+      </div>
+      <div class="g-meta">${g.members.map(esc).join(' · ')} · ${g.currency}</div>
+    </div>
+
+    <div class="share-banner">
+      <span style="font-size:13px;color:var(--accent);font-weight:500;">🔗 Zdieľaj skupinu</span>
+      <span class="share-url" id="share-url-text">${shareUrl}</span>
+      <button class="share-copy-btn" onclick="copyShareUrl('${shareUrl}')">Kopírovať link</button>
+    </div>
+
+    <div class="stat-row">
+      <div class="stat-card"><div class="stat-lbl">Celkovo</div><div class="stat-val">${fmt(total,g.currency)}</div></div>
+      <div class="stat-card"><div class="stat-lbl">Výdavkov</div><div class="stat-val">${expenses.filter(e=>!e.settled).length}</div></div>
+      <div class="stat-card"><div class="stat-lbl">Dlhy</div><div class="stat-val ${debts.length?'neg':'pos'}">${debts.length}</div></div>
+    </div>
+
+    <div class="tabs-wrap">
+      <div class="tab ${activeTab==='overview'?'active':''}" onclick="window._switchTab('overview')">Prehľad</div>
+      <div class="tab ${activeTab==='history'?'active':''}" onclick="window._switchTab('history')">História</div>
+    </div>
+
+    <div id="tab-body"></div>
+  </div>`;
+
+  renderTab();
+}
+
+function switchTab(t) {
+  activeTab = t;
+  document.querySelectorAll('.tab').forEach(el => el.classList.remove('active'));
+  document.querySelectorAll('.tab').forEach(el => {
+    if ((t==='overview'&&el.textContent==='Prehľad')||(t==='history'&&el.textContent==='História')) el.classList.add('active');
+  });
+  renderTab();
+}
+window._switchTab = switchTab;
+
+function renderTab() {
+  const g = groups.find(x=>x.id===activeGid); if (!g) return;
+  const el = document.getElementById('tab-body'); if (!el) return;
+  const bal   = calcBal(g, expenses);
+  const debts = calcDebts(bal);
+
+  if (activeTab === 'overview') {
+    el.innerHTML = `
+      <div class="sec-title">Zostatok členov</div>
+      <div class="balance-grid">
+        ${g.members.map(m => {
+          const b = bal[m]||0;
+          const cls = b>0.005?'pos':b<-0.005?'neg':'neu';
+          const lbl = b>0.005?'dostane späť':b<-0.005?'dlhuje':'vyrovnaný';
+          return `<div class="bal-card">
+            <div class="bal-name">${esc(m)}</div>
+            <div class="bal-amt ${cls}">${b>0?'+':''}${fmt(b,g.currency)}</div>
+            <div class="bal-lbl">${lbl}</div>
+          </div>`;
+        }).join('')}
+      </div>
+      <div class="sec-title">Kto komu dlhuje</div>
+      ${debts.length===0
+        ? `<div class="all-clear"><div class="ac-ico">✅</div><p>Všetci sú vyrovnaní!</p></div>`
+        : debts.map((d,i)=>`
+          <div class="debt-item">
+            <span class="debt-from">${esc(d.from)}</span>
+            <span class="debt-arr">→</span>
+            <span class="debt-to">${esc(d.to)}</span>
+            <span class="debt-amt">${fmt(d.amount,g.currency)}</span>
+            <button class="settle-btn" onclick="window._settle(${i})">✓ Vyrovnať</button>
+          </div>`).join('')}
+    `;
+  } else {
+    const sorted = [...expenses].sort((a,b)=>b.date-a.date);
+    if (!sorted.length) {
+      el.innerHTML = `<div class="all-clear"><div class="ac-ico">📋</div><p>Zatiaľ žiadne výdavky.</p></div>`;
+      return;
+    }
+    el.innerHTML = sorted.map(e => {
+      const per  = e.amount / e.among.length;
+      const date = e.date ? new Date(e.date).toLocaleDateString('sk-SK') : '–';
+      return `<div class="exp-item ${e.settled?'settled':''}">
+        <div class="exp-ico">${e.emoji||'💸'}</div>
+        <div class="exp-body">
+          <div class="exp-desc">${esc(e.desc)}</div>
+          <div class="exp-meta">${date} · ${e.among.map(esc).join(', ')}</div>
+          <div class="exp-paid">zaplatil(a) ${esc(e.paidBy)}</div>
+        </div>
+        <div class="exp-right">
+          <div class="exp-total">${fmt(e.amount,g.currency)}</div>
+          <div class="exp-per">${fmt(per,g.currency)}/os.</div>
+        </div>
+        <div class="exp-btns">
+          ${!e.settled?`<button class="ico-btn edit" title="Upraviť" onclick="window._openEditExp('${e.id}')">✎</button>`:''}
+          <button class="ico-btn del" title="Vymazať" onclick="window._openDelExp('${e.id}','${esc(e.desc).replace(/'/g,"\\'")}')">✕</button>
+        </div>
+      </div>`;
+    }).join('');
+  }
+}
+
+// ── SHARE ─────────────────────────────────────────────────
+window.copyShareUrl = function(url) {
+  navigator.clipboard.writeText(url).then(()=>toast('Link skopírovaný!')).catch(()=>{
+    // fallback
+    const inp = document.createElement('input');
+    inp.value = url; document.body.appendChild(inp);
+    inp.select(); document.execCommand('copy'); document.body.removeChild(inp);
+    toast('Link skopírovaný!');
+  });
+};
+
+// ── BALANCE CALC ──────────────────────────────────────────
+function calcBal(g, exps) {
+  const b = {};
+  g.members.forEach(m => b[m] = 0);
+  exps.forEach(e => {
+    const sh = e.amount / e.among.length;
+    b[e.paidBy] = (b[e.paidBy]||0) + e.amount;
+    e.among.forEach(m => b[m] = (b[m]||0) - sh);
+  });
+  return b;
+}
+
+function calcDebts(bal) {
+  const cr=[], db=[];
+  Object.entries(bal).forEach(([m,b])=>{
+    if(b>0.005)  cr.push({m,b:+b});
+    else if(b<-0.005) db.push({m,b:-b});
+  });
+  const res=[]; let ci=0,di=0;
+  while(ci<cr.length&&di<db.length){
+    const c=cr[ci],d=db[di],amt=Math.min(c.b,d.b);
+    if(amt>0.005) res.push({from:d.m,to:c.m,amount:Math.round(amt*100)/100});
+    c.b-=amt; d.b-=amt;
+    if(c.b<0.005)ci++; if(d.b<0.005)di++;
+  }
+  return res;
+}
+
+window._settle = async function(i) {
+  const g = groups.find(x=>x.id===activeGid); if (!g) return;
+  const debts = calcDebts(calcBal(g, expenses));
+  const d = debts[i]; if (!d) return;
+  syncState('spin');
+  await addDoc(collection(db,'groups',activeGid,'expenses'), {
+    desc: `Vyrovnanie: ${d.from} → ${d.to}`,
+    amount: d.amount, paidBy: d.from,
+    among: [d.to], date: Date.now(),
+    emoji: '✅', settled: true,
+    createdAt: serverTimestamp()
+  });
+  syncState('ok');
+  toast('Vyrovnanie zaznamenané');
+};
+
+// ── GROUP MODAL ───────────────────────────────────────────
+window.openGroupModal = function() {
+  formMembers=[]; selEmoji='🎉';
+  document.getElementById('gm-name').value='';
+  document.getElementById('gm-member-inp').value='';
+  buildEmojiGrid(); buildMemberRows();
+  openModal('gm');
+};
+
+function buildEmojiGrid() {
+  document.getElementById('gm-emojis').innerHTML = EMOJIS.map(e=>
+    `<div class="emo-btn ${e===selEmoji?'on':''}" onclick="window._pickEmoji('${e}')">${e}</div>`
+  ).join('');
+}
+window._pickEmoji = function(e){ selEmoji=e; buildEmojiGrid(); };
+
+function buildMemberRows() {
+  document.getElementById('gm-member-rows').innerHTML = formMembers.map((m,i)=>`
+    <div class="member-row"><span>${esc(m)}</span><button onclick="window._remMember(${i})">✕</button></div>
+  `).join('');
+}
+window.addMemberForm = function() {
+  const inp=document.getElementById('gm-member-inp');
+  const n=inp.value.trim(); if(!n)return;
+  if(formMembers.includes(n)){toast('Člen už existuje');return;}
+  formMembers.push(n); inp.value=''; buildMemberRows();
+};
+window._remMember = function(i){ formMembers.splice(i,1); buildMemberRows(); };
+
+window.createGroup = async function() {
+  const name = document.getElementById('gm-name').value.trim();
+  const cur  = document.getElementById('gm-currency').value;
+  if(!name){toast('Zadaj názov skupiny');return;}
+  if(formMembers.length<2){toast('Pridaj aspoň 2 členov');return;}
+  syncState('spin');
+  const ref = await addDoc(collection(db,'groups'),{
+    name, emoji:selEmoji, currency:cur,
+    members:[...formMembers],
+    createdAt: serverTimestamp()
+  });
+  syncState('ok');
+  closeModal('gm');
+  selectGroup(ref.id);
+  toast(`Skupina „${name}" vytvorená`);
+};
+
+// ── EXPENSE MODAL ─────────────────────────────────────────
+window._openExpenseModal = function() {
+  const g = groups.find(x=>x.id===activeGid); if(!g)return;
+  editExpId=null; splitSel=[...g.members];
+  document.getElementById('em-title').textContent='Nový výdavok';
+  document.getElementById('em-ok').textContent='Pridať';
+  document.getElementById('em-desc').value='';
+  document.getElementById('em-amt').value='';
+  fillPayer(g,null); buildChips(g);
+  openModal('em');
+};
+
+window._openEditExp = function(id) {
+  const g = groups.find(x=>x.id===activeGid); if(!g)return;
+  const e = expenses.find(x=>x.id===id); if(!e||e.settled)return;
+  editExpId=id; splitSel=[...e.among];
+  document.getElementById('em-title').textContent='Upraviť výdavok';
+  document.getElementById('em-ok').textContent='Uložiť';
+  document.getElementById('em-desc').value=e.desc;
+  document.getElementById('em-amt').value=e.amount;
+  fillPayer(g,e.paidBy); buildChips(g);
+  openModal('em');
+};
+
+function fillPayer(g,sel) {
+  document.getElementById('em-payer').innerHTML = g.members.map(m=>`<option ${m===sel?'selected':''}>${esc(m)}</option>`).join('');
+}
+
+function buildChips(g) {
+  document.getElementById('em-chips').innerHTML = g.members.map(m=>`
+    <div class="chip ${splitSel.includes(m)?'on':''}" onclick="window._toggleChip('${m}')">
+      ${splitSel.includes(m)?'<span style="font-size:10px">✓</span>':''} ${esc(m)}
+    </div>`).join('');
+}
+window._toggleChip = function(m) {
+  const g = groups.find(x=>x.id===activeGid);
+  if(splitSel.includes(m)){
+    if(splitSel.length===1){toast('Aspoň 1 člen musí byť zahrnutý');return;}
+    splitSel=splitSel.filter(x=>x!==m);
+  } else { splitSel.push(m); }
+  buildChips(g);
+};
+
+window.submitExpense = async function() {
+  const g    = groups.find(x=>x.id===activeGid);
+  const desc = document.getElementById('em-desc').value.trim();
+  const amt  = parseFloat(document.getElementById('em-amt').value);
+  const paidBy = document.getElementById('em-payer').value;
+  if(!desc){toast('Zadaj popis');return;}
+  if(!amt||amt<=0){toast('Zadaj platnú sumu');return;}
+  if(!splitSel.length){toast('Vyber aspoň 1 člena');return;}
+  syncState('spin');
+  if(editExpId){
+    await updateDoc(doc(db,'groups',activeGid,'expenses',editExpId),
+      {desc, amount:amt, paidBy, among:[...splitSel]});
+    toast('Výdavok upravený');
+  } else {
+    await addDoc(collection(db,'groups',activeGid,'expenses'),{
+      desc, amount:amt, paidBy, among:[...splitSel],
+      date: Date.now(),
+      emoji: EEMOJIS[Math.floor(Math.random()*EEMOJIS.length)],
+      settled: false,
+      createdAt: serverTimestamp()
+    });
+    toast(`„${desc}" pridaný`);
+  }
+  syncState('ok');
+  closeModal('em');
+};
+
+// ── DELETE ────────────────────────────────────────────────
+window._openDelGroup = function(id){ delGroupId=id; openModal('dg'); };
+window.doDeleteGroup = async function() {
+  syncState('spin');
+  // delete all expenses first
+  const snap = await import("https://www.gstatic.com/firebasejs/11.0.0/firebase-firestore.js")
+    .then(({getDocs,collection:col})=>getDocs(col(db,'groups',delGroupId,'expenses')));
+  for(const d of snap.docs) await deleteDoc(d.ref);
+  await deleteDoc(doc(db,'groups',delGroupId));
+  syncState('ok');
+  if(activeGid===delGroupId){ activeGid=null; expenses=[]; }
+  closeModal('dg');
+  toast('Skupina odstránená');
+};
+
+window._openDelExp = function(id,desc){ delExpId=id; document.getElementById('de-name').textContent=desc; openModal('de'); };
+window.doDeleteExpense = async function() {
+  syncState('spin');
+  await deleteDoc(doc(db,'groups',activeGid,'expenses',delExpId));
+  syncState('ok');
+  closeModal('de');
+  toast('Výdavok vymazaný');
+};
+
+// ── MODAL HELPERS ─────────────────────────────────────────
+window.openModal  = function(id){ document.getElementById(id).style.display='flex'; document.body.style.overflow='hidden'; };
+window.closeModal = function(id){ document.getElementById(id).style.display='none'; document.body.style.overflow=''; };
+
+// ── UTILS ─────────────────────────────────────────────────
+function fmt(n,cur){ return (Math.round(n*100)/100).toLocaleString('sk-SK',{minimumFractionDigits:2,maximumFractionDigits:2})+'\u202f'+cur; }
+function esc(s){ const d=document.createElement('div');d.textContent=s;return d.innerHTML; }
+function uid(){ return Math.random().toString(36).slice(2,10); }
+
+let _tt;
+function toast(msg){
+  clearTimeout(_tt);
+  let t=document.querySelector('.toast');
+  if(!t){t=document.createElement('div');t.className='toast';document.body.appendChild(t);}
+  t.textContent=msg; t.style.display='block';
+  _tt=setTimeout(()=>{if(t)t.style.display='none';},2500);
+}
+
+// URL hash navigation
+window.addEventListener('hashchange',()=>{
+  const id=getHashGid();
+  if(id && id!==activeGid && groups.find(g=>g.id===id)) selectGroup(id);
+});
+</script>
+</body>
+</html>
